@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CrowdSense — AI Crowd Density Analyzer</title>
+    <meta name="description" content="Upload images, videos, or use your webcam to detect people and calculate crowd density using YOLOv8 AI.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+
+    <!-- Ambient background -->
+    <div class="ambient-bg">
+        <div class="blob blob-1"></div>
+        <div class="blob blob-2"></div>
+        <div class="blob blob-3"></div>
+    </div>
+
+    <!-- Header -->
+    <header id="header">
+        <div class="header-inner">
+            <div class="logo">
+                <div class="logo-icon">
+                    <svg viewBox="0 0 28 28" fill="none">
+                        <circle cx="14" cy="10" r="4" stroke="currentColor" stroke-width="2"/>
+                        <path d="M6 24c0-4.418 3.582-8 8-8s8 3.582 8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                        <circle cx="6" cy="12" r="2.5" stroke="currentColor" stroke-width="1.5" opacity=".5"/>
+                        <circle cx="22" cy="12" r="2.5" stroke="currentColor" stroke-width="1.5" opacity=".5"/>
+                    </svg>
+                </div>
+                <span class="logo-text">CrowdSense</span>
+            </div>
+            <p class="header-tagline">AI-Powered Crowd Density Analysis</p>
+        </div>
+    </header>
+
+    <main id="app">
+
+        <!-- ─── Input Mode Tabs ─── -->
+        <section id="input-section" class="section">
+            <div class="section-header">
+                <h1>Analyze Crowd Density</h1>
+            </div>
+            <p class="section-subtitle">Upload an image/video or use your live webcam — YOLOv8 detects every person, counts them, and estimates density.</p>
+
+            <!-- Mode tabs -->
+            <div class="mode-tabs">
+                <button class="mode-tab active" data-mode="upload" id="tab-upload">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
+                        <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+                        <polyline points="17 8 12 3 7 8"/>
+                        <line x1="12" y1="3" x2="12" y2="15"/>
+                    </svg>
+                    Upload File
+                </button>
+                <button class="mode-tab" data-mode="webcam" id="tab-webcam">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
+                        <path d="M23 7l-7 5 7 5V7z"/>
+                        <rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
+                    </svg>
+                    Live Webcam
+                </button>
+            </div>
+
+            <!-- Upload mode -->
+            <div id="upload-mode" class="mode-panel">
+                <div id="drop-zone" class="drop-zone">
+                    <div class="drop-zone-inner">
+                        <div class="drop-icon">
+                            <svg viewBox="0 0 48 48" fill="none">
+                                <path d="M24 32V12m0 0l-8 8m8-8l8 8" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                                <path d="M8 32v4a4 4 0 004 4h24a4 4 0 004-4v-4" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+                            </svg>
+                        </div>
+                        <p class="drop-text">Drag & drop your file here</p>
+                        <p class="drop-subtext">or click to browse</p>
+                        <div class="drop-formats">
+                            <span class="format-badge">JPG</span>
+                            <span class="format-badge">PNG</span>
+                            <span class="format-badge">WEBP</span>
+                            <span class="format-badge">MP4</span>
+                            <span class="format-badge">AVI</span>
+                            <span class="format-badge">MOV</span>
+                        </div>
+                    </div>
+                    <input type="file" id="file-input" accept="image/*,video/*" hidden>
+                </div>
+            </div>
+
+            <!-- Webcam mode -->
+            <div id="webcam-mode" class="mode-panel hidden">
+                <div class="webcam-container">
+                    <div class="webcam-feed-wrap">
+                        <video id="webcam-video" autoplay playsinline muted></video>
+                        <canvas id="webcam-overlay" class="webcam-overlay"></canvas>
+                        <!-- Live stats HUD on webcam -->
+                        <div id="webcam-hud" class="webcam-hud hidden">
+                            <div class="hud-row">
+                                <span class="hud-label">People</span>
+                                <span class="hud-value" id="hud-count">0</span>
+                            </div>
+                            <div class="hud-row">
+                                <span class="hud-label">Density</span>
+                                <span class="hud-value" id="hud-density">0.000</span>
+                            </div>
+                            <div class="hud-row">
+                                <span class="hud-label">Status</span>
+                                <span class="hud-value" id="hud-status">—</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="webcam-controls">
+                        <button id="btn-start-webcam" class="btn-primary">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
+                                <circle cx="12" cy="12" r="10"/>
+                                <circle cx="12" cy="12" r="3"/>
+                            </svg>
+                            Start Detection
+                        </button>
+                        <button id="btn-stop-webcam" class="btn-danger hidden">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
+                                <rect x="6" y="6" width="12" height="12" rx="1"/>
+                            </svg>
+                            Stop
+                        </button>
+                        <div class="webcam-status" id="webcam-status-text">Click "Start Detection" to begin</div>
+                    </div>
+
+                    <!-- Live annotated result below webcam -->
+                    <div id="webcam-result-wrap" class="webcam-result-wrap hidden">
+                        <span class="panel-label">AI Detection</span>
+                        <img id="webcam-result-img" alt="Live detection result">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Shared controls -->
+            <div class="controls-row">
+                <div class="control-group">
+                    <label for="conf-slider">Confidence</label>
+                    <div class="slider-wrap">
+                        <input type="range" id="conf-slider" min="0.1" max="0.9" step="0.05" value="0.3">
+                        <span id="conf-value" class="slider-value">0.30</span>
+                    </div>
+                </div>
+                <div class="control-group">
+                    <label class="toggle-label">
+                        <input type="checkbox" id="heatmap-toggle">
+                        <span class="toggle-switch"></span>
+                        Heatmap Overlay
+                    </label>
+                </div>
+            </div>
+        </section>
+
+        <!-- Processing Spinner -->
+        <section id="processing-section" class="section hidden">
+            <div class="processing-card">
+                <div class="spinner">
+                    <div class="spinner-ring"></div>
+                    <div class="spinner-ring inner"></div>
+                </div>
+                <h2>Analyzing your file…</h2>
+                <p class="processing-sub" id="processing-status">Running YOLOv8 person detection</p>
+            </div>
+        </section>
+
+        <!-- Image Results -->
+        <section id="results-section" class="section hidden">
+            <div class="section-header">
+                <h2>Analysis Results</h2>
+                <button id="new-analysis-btn" class="btn-ghost">
+                    <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16">
+                        <path fill-rule="evenodd" d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0111.601 2.566 1 1 0 11-1.885.666A5.002 5.002 0 005.999 7H9a1 1 0 010 2H4a1 1 0 01-1-1V3a1 1 0 011-1zm.008 9.057a1 1 0 011.276.61A5.002 5.002 0 0014.001 13H11a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0v-2.101a7.002 7.002 0 01-11.601-2.566 1 1 0 01.61-1.276z" clip-rule="evenodd"/>
+                    </svg>
+                    New Analysis
+                </button>
+            </div>
+
+            <div class="stats-grid">
+                <div class="stat-card" id="stat-count">
+                    <div class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4-4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg></div>
+                    <div class="stat-body">
+                        <span class="stat-value" id="result-count">0</span>
+                        <span class="stat-label">People Detected</span>
+                    </div>
+                </div>
+                <div class="stat-card" id="stat-density">
+                    <div class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg></div>
+                    <div class="stat-body">
+                        <span class="stat-value" id="result-density">0</span>
+                        <span class="stat-label">Density Index</span>
+                    </div>
+                </div>
+                <div class="stat-card" id="stat-status">
+                    <div class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></div>
+                    <div class="stat-body">
+                        <span class="stat-value" id="result-status">—</span>
+                        <span class="stat-label">Crowd Level</span>
+                    </div>
+                </div>
+                <div class="stat-card" id="stat-dimensions">
+                    <div class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="2"/><path d="M2 12h20M12 2v20"/></svg></div>
+                    <div class="stat-body">
+                        <span class="stat-value" id="result-dims">—</span>
+                        <span class="stat-label">Resolution</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="image-compare" id="image-compare">
+                <div class="compare-panel">
+                    <span class="panel-label">Original</span>
+                    <img id="original-img" alt="Original image">
+                </div>
+                <div class="compare-panel">
+                    <span class="panel-label" id="annotated-label">Detected</span>
+                    <img id="annotated-img" alt="Annotated image with detections">
+                </div>
+            </div>
+
+            <div id="heatmap-view-controls" class="hidden">
+                <div class="view-toggle-group">
+                    <button class="view-toggle active" data-view="detected" id="btn-view-detected">Detection View</button>
+                    <button class="view-toggle" data-view="heatmap" id="btn-view-heatmap">Heatmap View</button>
+                </div>
+            </div>
+
+            <div class="detections-panel" id="detections-panel">
+                <h3>Detection Details</h3>
+                <div class="detections-table-wrap">
+                    <table class="detections-table" id="detections-table">
+                        <thead>
+                            <tr><th>#</th><th>Confidence</th><th>Position (x, y)</th><th>Size (w × h)</th></tr>
+                        </thead>
+                        <tbody id="detections-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- Video Results -->
+        <section id="video-results-section" class="section hidden">
+            <div class="section-header">
+                <h2>Video Analysis Results</h2>
+                <button id="new-video-btn" class="btn-ghost">
+                    <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16">
+                        <path fill-rule="evenodd" d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0111.601 2.566 1 1 0 11-1.885.666A5.002 5.002 0 005.999 7H9a1 1 0 010 2H4a1 1 0 01-1-1V3a1 1 0 011-1zm.008 9.057a1 1 0 011.276.61A5.002 5.002 0 0014.001 13H11a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0v-2.101a7.002 7.002 0 01-11.601-2.566 1 1 0 01.61-1.276z" clip-rule="evenodd"/>
+                    </svg>
+                    New Analysis
+                </button>
+            </div>
+
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4-4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg></div>
+                    <div class="stat-body"><span class="stat-value" id="video-max-count">0</span><span class="stat-label">Peak Count</span></div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></div>
+                    <div class="stat-body"><span class="stat-value" id="video-avg-count">0</span><span class="stat-label">Average Count</span></div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg></div>
+                    <div class="stat-body"><span class="stat-value" id="video-density">0</span><span class="stat-label">Avg Density</span></div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M2 12h4m12 0h4"/></svg></div>
+                    <div class="stat-body"><span class="stat-value" id="video-frames">0</span><span class="stat-label">Frames Analyzed</span></div>
+                </div>
+            </div>
+
+            <div class="chart-card" id="chart-card">
+                <h3>People Count Over Time</h3>
+                <canvas id="density-chart"></canvas>
+            </div>
+
+            <div class="video-player-card">
+                <h3>Annotated Video</h3>
+                <video id="result-video" controls></video>
+            </div>
+        </section>
+
+    </main>
+
+    <footer>
+        <p>Powered by <strong>YOLOv8s</strong> · Built with Flask & OpenCV</p>
+    </footer>
+
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
